@@ -13,7 +13,7 @@
 | :--- | :--- | :--- | :--- |
 | **GDPR (EU 2016/679)** | Personal Data Protection (IP Addresses as PII) | **Substantially Compliant** (Gaps Identified) | Art. 6(1)(f) Legitimate Interest covers network defense. Raw IP logging in RingBuffer events requires pseudonymization/retention policies under Art. 5(1)(c) (Data Minimization). |
 | **PCI-DSS v4.0** | Req 1: Network Security Controls; Req 10: Audit Logging | **Substantially Compliant** | In-kernel filtering enforces network perimeter controls. Requires formalized 6-month rule reviews and immutable admin audit trail for dynamic CLI rule modifications. |
-| **SOC 2 Type II** | Trust Services Criteria: CC6.1, CC6.6, CC6.8, CC7.2 | **Compliant** | Pre-`sk_buff` DDoS mitigation satisfies CC6.6 (Boundary Protection); RingBuffer event streaming supports CC7.2 (Anomaly & Threat Detection). |
+| **SOC 2 Type II** | Trust Services Criteria: CC6.1, CC6.6, CC6.8, CC7.2 | **Compliant** | Early kernel-level XDP DDoS mitigation (pre-`sk_buff` in native `drv` mode; pre-Netfilter in generic `skb` mode) satisfies CC6.6 (Boundary Protection); RingBuffer event streaming supports CC7.2 (Anomaly & Threat Detection). |
 | **HIPAA Security Rule** | 45 CFR § 164.312(e)(1) Transmission Security; § 164.312(b) Audit Controls | **Compliant** | Prevents unauthorized network access to ePHI workloads; telemetry counters track ingress anomaly patterns. |
 
 ---
@@ -159,5 +159,5 @@ echo "[✓] All regulatory compliance checks completed."
 
 To present to SOC 2, PCI, or GDPR auditors:
 1. **Verification Test Output**: Execute `sudo ./scripts/demo_dynamic_blocking.sh` to demonstrate active perimeter defense and instantaneous packet loss.
-2. **Benchmark Proof**: Present `docs/benchmark_results.json` documenting empirical throughput (195,000+ pps) and CPU overhead (< 10%).
+2. **Benchmark Proof**: Present `docs/benchmark_results.json` documenting measured testbed throughput, drop ratios, and CPU utilization (generic SKB mode on `veth` vs. `iptables`/`nftables`).
 3. **Audit Log Verification**: Inspect `/var/log/my-filter-audit.log` showing authenticated, timestamped admin actions.

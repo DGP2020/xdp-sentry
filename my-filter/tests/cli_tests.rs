@@ -1,7 +1,7 @@
 use clap::Parser;
 use std::net::Ipv4Addr;
 
-use my_filter::cli::{Cli, Commands};
+use my_filter::cli::{describe_xdp_mode, Cli, Commands};
 
 #[test]
 fn test_cli_block_command_parsing() {
@@ -119,4 +119,21 @@ fn test_cli_unknown_subcommand_rejected() {
     let args = vec!["my-filter", "invalid-cmd"];
     let res = Cli::try_parse_from(args);
     assert!(res.is_err());
+}
+
+#[test]
+fn test_describe_xdp_mode_labels() {
+    assert_eq!(
+        describe_xdp_mode("skb"),
+        "Generic/SKB mode (post-sk_buff, pre-Netfilter)"
+    );
+    assert_eq!(
+        describe_xdp_mode("drv"),
+        "Native driver mode (pre-sk_buff DMA path)"
+    );
+    assert_eq!(
+        describe_xdp_mode("hw"),
+        "Hardware offload mode (SmartNIC)"
+    );
+    assert_eq!(describe_xdp_mode("custom"), "Unknown XDP mode");
 }

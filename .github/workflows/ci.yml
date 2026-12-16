@@ -40,7 +40,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
   build-ebpf-target:
-    name: Build eBPF Bytecode (bpfel target)
+    name: Build eBPF Bytecode & Linux CLI
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -51,10 +51,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang llvm libelf-dev
 
-      - name: Install Rust Nightly Toolchain
+      - name: Install Rust Nightly Toolchain (for eBPF)
         uses: dtolnay/rust-toolchain@nightly
         with:
           components: rust-src
+
+      - name: Install Rust Stable Toolchain (for Userspace CLI)
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Install bpf-linker
         uses: taiki-e/install-action@v2
@@ -62,13 +65,42 @@ jobs:
           tool: bpf-linker
 
       - name: Compile eBPF Data Plane
-        run: |
-          cargo run --package xtask -- build-ebpf --release
+        run: cargo run --package xtask -- build-ebpf --release
+
+      - name: Compile Userspace CLI (Release)
+        run: cargo +stable build --release --package my-filter
 
       - name: Inspect eBPF ELF Artifact
         run: |
-          ls -la target/bpfel-unknown-none/release/my-filter-ebpf
+          ls -la target/bpfel-unknown-none/release/my-filter-ebpf target/release/my-filter
           readelf -h target/bpfel-unknown-none/release/my-filter-ebpf || true
+
+      - name: Stage and Upload Linux Binaries
+        run: |
+          mkdir -p dist-artifacts
+          cp target/bpfel-unknown-none/release/my-filter-ebpf dist-artifacts/my-filter-ebpf
+          cp target/release/my-filter dist-artifacts/my-filter
+
+      - name: Upload Linux Binaries Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xdp-linux-binaries
+          path: dist-artifacts/
+          retention-days: 7
+
+  simulator-check:
+    name: Userspace Simulator Verification
+    needs: [unit-and-integration-tests]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run CLI Simulator Verification
+        run: cargo run --package my-filter -- simulate --count 20 --block-ip 198.51.100.50
 
   kernel-xdp-e2e:
     name: Kernel XDP Integration Test (veth)
@@ -78,11 +110,67 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download Linux Binaries Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xdp-linux-binaries
+          path: dist-artifacts
+
+      - name: Restore Binaries to Target Paths
+        run: |
+          mkdir -p target/bpfel-unknown-none/release target/release
+          cp dist-artifacts/my-filter-ebpf target/bpfel-unknown-none/release/my-filter-ebpf
+          cp dist-artifacts/my-filter target/release/my-filter
+          chmod +x target/release/my-filter target/bpfel-unknown-none/release/my-filter-ebpf
+          chmod +x scripts/*.sh scripts/*.py
+
       - name: Install Testbed Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y iproute2 iputils-ping hping3
+          sudo apt-get install -y iproute2 iputils-ping hping3 psmisc python3
 
-      - name: Run CLI Simulator Verification
+      - name: Run Kernel veth Selective Drop & Unblock E2E Test
+        run: sudo SKIP_BUILD=1 ./scripts/test_veth.sh
+
+      - name: Run Live Malformed Packet & Fuzz Test
+        run: sudo python3 ./scripts/test_malformed_packets.py
+
+      - name: Run Security & Compliance Check
+        run: sudo ./scripts/compliance_check.sh
+
+  benchmark-smoke:
+    name: Kernel Flood Benchmark Smoke (veth)
+    needs: [unit-and-integration-tests, build-ebpf-target]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Linux Binaries Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xdp-linux-binaries
+          path: dist-artifacts
+
+      - name: Restore Binaries to Target Paths
         run: |
-          cargo run --package my-filter -- simulate --count 20 --block-ip 198.51.100.50
+          mkdir -p target/bpfel-unknown-none/release target/release
+          cp dist-artifacts/my-filter-ebpf target/bpfel-unknown-none/release/my-filter-ebpf
+          cp dist-artifacts/my-filter target/release/my-filter
+          chmod +x target/release/my-filter target/bpfel-unknown-none/release/my-filter-ebpf
+          chmod +x scripts/*.sh scripts/*.py
+
+      - name: Install Benchmark Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iproute2 iputils-ping hping3 iptables nftables psmisc python3
+
+      - name: Run TCP SYN Flood Benchmark Smoke (assert >= 99% drop rate)
+        run: sudo python3 ./scripts/benchmark_suite.py --duration 3 --runs 1 --mode skb --min-drop-rate 99.0 --output benchmark_results_ci.json
+
+      - name: Upload CI Benchmark Smoke Telemetry
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-smoke-results
+          path: benchmark_results_ci.json
+          retention-days: 7

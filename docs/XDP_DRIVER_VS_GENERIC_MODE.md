@@ -96,8 +96,8 @@ The fundamental distinction between XDP modes is **where in the Linux network re
 | **Drop Handling Mechanism** | Page immediately recycled to NIC queue | `kfree_skb()` invoked | Traverses chains, rules, then `kfree_skb()` |
 | **Hardware / Driver Dependency** | Requires driver-specific XDP support | **Any** Linux interface (including `veth`) | Works on any interface |
 | **Virtualization & WSL2 Compatibility** | Requires SR-IOV or hardware passthrough | **Full compatibility** across all kernels | Full compatibility |
-| **Peak 10GbE Drop Throughput** | **14.88 Mpps** (Full wire line rate) | **1.8 – 2.5 Mpps** | **0.8 – 1.2 Mpps** |
-| **Measured WSL2 veth Throughput** | *N/A (Virtual device)* | **~195,000 pps** (Single core Python flood) | **~138,000 – 182,000 pps** |
+| **Literature / Reference 10GbE Ceiling *(not measured here)*** | **14.88 Mpps** (Theoretical wire rate) | **1.8 – 2.5 Mpps** (Literature reference) | **0.8 – 1.2 Mpps** (Literature reference) |
+| **Measured WSL2 `veth` TCP SYN Flood (10 s × 3 runs, median)** | **147,372 pps** (`veth` NAPI `drv`, virtual queue) | **84,594 pps** (`skb` mode) | **78,463 – 90,364 pps** (`nftables` / `iptables`) |
 | **Cache Behavior** | High locality, zero cache pollution | Memory allocator cache line cycling | Heavy cache thrashing on connection tables |
 
 ---
@@ -120,7 +120,7 @@ Historically, early documentation occasionally conflated XDP with DPDK (Data Pla
    - Packets returning `XDP_PASS` continue seamlessly into the normal kernel TCP/IP stack without copies or context switches.
    - Packets returning `XDP_TX` or `XDP_REDIRECT` leverage standard kernel network device routing.
 
-Therefore, **XDP-Sentry accurately documents its architecture as "In-Kernel Pre-`sk_buff` Driver Packet Processing"**, rather than kernel bypass.
+Therefore, **XDP-Sentry accurately documents its architecture as "In-Kernel Early Packet Processing"**, where **Native Driver Mode (`--mode drv`)** executes pre-`sk_buff` on supported physical NIC drivers while **Generic/SKB Mode (`--mode skb`)** runs post-`sk_buff` (pre-Netfilter) on virtual `veth` and CI environments.
 
 ---
 

@@ -22,7 +22,7 @@ An ultra-low-latency, zero-copy packet filtering and security telemetry engine w
 
 ## Key Highlights
 
-- **Early Kernel-Level Packet Processing Architecture**: Intercepts raw Ethernet frames directly at the NIC driver DMA layer (`napi_poll`) before the Linux kernel network stack allocates an `sk_buff` structure. *(Note: Unlike user-space bypass like DPDK, XDP executes within the kernel driver path prior to `sk_buff` allocation, preserving kernel security model and cooperative stack integration while eliminating memory allocation overhead.)*
+- **Early Kernel-Level Packet Processing Architecture**: In **Native Driver Mode (`--mode drv`)**, XDP intercepts raw Ethernet frames in the physical NIC driver DMA poll loop (`napi_poll`) prior to `sk_buff` allocation. In **Generic / SKB Mode (`--mode skb`)**—used on virtual Ethernet (`veth`), WSL2, and CI environments without physical XDP NICs—the eBPF hook runs in `do_xdp_generic()` *after* `sk_buff` allocation, still dropping malicious traffic before Netfilter, `conntrack`, and IP routing. *(Note: Unlike user-space bypass like DPDK, XDP remains inside the Linux kernel security model and cooperative stack.)*
 - **Pure Rust in Kernel & User Space**: Written entirely with the [Aya](https://aya-rs.dev/) eBPF framework in `no_std` Rust. No C dependencies, Clang runtime, or BCC toolchain required.
 - **Mathematical Bounds Checking for the BPF Verifier**: Custom zero-copy packet parsing abstraction (`ptr_at`) that proves to the Linux eBPF verifier that memory accesses can never exceed the packet buffer.
 - **Lock-Free Multi-Core Telemetry**: Utilizes eBPF `PerCpuArray` maps for zero-contention metrics aggregation across all CPU cores and `RingBuffer` for streaming high-throughput, low-latency drop alerts to user space.
@@ -100,10 +100,12 @@ pure-rust-xdp-filter/
 │   └── src/main.rs                 # `cargo xtask build-ebpf`
 ├── scripts/
 │   ├── setup_wsl.sh                # Automated WSL2 / Ubuntu dependency installer
-│   ├── test_veth.sh                # Automated network namespace veth testbed
-│   └── benchmark_drop.sh           # High-throughput SYN flood drop benchmark
+│   ├── test_veth.sh                # Automated network namespace veth E2E testbed
+│   ├── test_malformed_packets.py   # Live AF_PACKET malformed frame & fuzz testbed
+│   ├── benchmark_drop.sh           # Standalone hping3 SYN flood drop helper
+│   └── benchmark_suite.py          # Multi-run receiver-measured benchmark suite
 └── .github/workflows/
-    └── ci.yml                      # Multi-stage CI testing and eBPF compilation
+    └── ci.yml                      # Unit tests, Clippy, eBPF build, kernel veth E2E, benchmark smoke
 ```
 
 ---
@@ -187,47 +189,47 @@ sudo ./target/release/my-filter monitor
 
 ---
 
-## Empirical Performance Benchmarks & SYN-Flood Mitigation
+## Empirical Performance Benchmarks & TCP SYN-Flood Mitigation
 
-To evaluate filtering efficiency without enterprise NIC hardware, **XDP-Sentry** was benchmarked on a standard workstation against standard Linux Netfilter baselines (`iptables`, `nftables`, and unfiltered baseline traffic) across an isolated virtual Ethernet (`veth`) pair in Generic/SKB mode (`scripts/benchmark_suite.py`).
+To evaluate filtering efficiency without enterprise NIC hardware, **XDP-Sentry** was benchmarked on a standard WSL2 workstation (`6.6.87.2-microsoft-standard-WSL2`, 8 vCPUs) against Linux Netfilter baselines (`iptables`, `nftables`, and unfiltered traffic) across an isolated virtual Ethernet (`veth`) pair using `scripts/benchmark_suite.py`.
 
-### 1. Consumer Testbed Benchmarks (WSL2 / Linux Virtual Ethernet)
+### Methodology & Caveats
 
-**Environment**: Local Linux kernel (WSL2), single CPU core allocation, virtual Ethernet (`veth`) testbed, 60,000 synthetic high-frequency flood packets per test run.
+- **Traffic Generator**: `hping3 --flood -S -p 80` (TCP SYN flood) pinned to CPU 0 (`taskset -c 0`) inside an isolated network namespace (`xdp_attacker_ns`).
+- **Duration & Repetitions**: **3 runs × 10 seconds** per mechanism (~30 s total per filter), reporting **median (min–max)** rather than short sub-second bursts.
+- **Receiver-Side Measurement**: Throughput is derived from receiver interface RX counters (`/sys/class/net/veth-host/statistics/rx_packets`) and filter drop counters (`iptables`, `nftables`, `my-filter stats`), separately from sender TX (`veth-guest`).
+- **CPU & SoftIRQ Accounting**: Sampled from `/proc/stat` across each 10 s window; receiver/XDP pinned to CPU 1 (`taskset -c 1`) with RPS enabled (`rps_cpus=2`).
+- **Honest Mode Caveats**:
+  - **Generic/SKB Mode (`--mode skb`)** runs in `do_xdp_generic()` *after* `sk_buff` allocation and is not wire-rate; on `veth`, its single-sender throughput is comparable to Netfilter because `sk_buff` is already allocated and the single-core `hping3` sender saturates CPU 0 (~97%).
+  - **Native `veth` Driver Mode (`--mode drv`)** attaches to `veth`'s NAPI XDP hook (`xdp` rather than `xdpgeneric`), exercising the driver-mode eBPF path on `veth`; however, `veth` uses virtual software queues rather than physical NIC DMA rings. True zero-allocation pre-`sk_buff` wire drops require a supported physical/SR-IOV NIC (`drv` on physical hardware was not measured here).
 
-```
-===================================================================================================
- Mechanism                  | Throughput (pps)    | Bandwidth    | CPU Load   | SoftIRQ%   | Drops 
-===================================================================================================
- Baseline (No Filter)       |        168,273 pps  |   86.16 Mbps |     12.2 % |      4.2 % |        0
- iptables (DROP)            |        182,995 pps  |   93.69 Mbps |     13.6 % |      3.2 % |   60,000
- nftables (DROP)            |        138,298 pps  |   70.81 Mbps |     12.0 % |      2.2 % |   60,000
- Pure-Rust XDP (SKB Mode)   |        195,277 pps  |   99.98 Mbps |      9.7 % |      1.8 % |   60,000
-===================================================================================================
-```
+### 1. Consumer Testbed Results (TCP SYN Flood, 10 s × 3 Runs, `veth`)
 
-#### Empirical Telemetry Breakdown (from `docs/benchmark_results.json`):
+| Mechanism | Offered / RX (Median pps) | Drop Rate (Median pps) | Min–Max Drop (pps) | Drop Ratio | Total CPU (Med) | Aggregate SoftIRQ (Med) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Baseline (No Filter)** | 125,701 pps | 0 pps | — | 0.00% | 18.7% | 6.76% *(71.3% on RX CPU 1)* |
+| **`iptables` (`-j DROP`)** | 90,364 pps | 90,364 pps | 81,670–93,820 | 100.00% | 14.4% | 6.05% *(14.4% on RX CPU 1)* |
+| **`nftables` (`counter drop`)** | 78,463 pps | 78,463 pps | 78,199–89,684 | 100.00% | 13.1% | 6.32% *(7.0% on RX CPU 1)* |
+| **Pure-Rust XDP (`--mode skb`)** | 84,594 pps | 84,594 pps | 81,210–90,814 | 100.00% | 13.5% | 6.44% *(8.9% on RX CPU 1)* |
+| **Pure-Rust XDP (`--mode drv` on `veth`)** | **147,372 pps** | **147,372 pps** | 145,318–147,877 | **100.00%** | **11.9%** | **1.98%** *(0.0% on RPS CPU 1)* |
 
-| Metric | Pure-Rust XDP (SKB Mode) | `iptables` (`-j DROP`) | `nftables` (`counter drop`) | Delta vs. `iptables` |
-| :--- | :--- | :--- | :--- | :--- |
-| **Drop Throughput** | **195,277 pps** (99.98 Mbps) | 182,995 pps (93.69 Mbps) | 138,298 pps (70.81 Mbps) | **+6.7% higher throughput** |
-| **Drop Ratio** | **100.0%** (60,000 / 60,000) | 100.0% (60,000 / 60,000) | 100.0% (60,000 / 60,000) | Identical reliability |
-| **Total CPU Utilization** | **9.74%** | 13.64% | 11.96% | **28.6% lower total CPU** |
-| **Kernel SoftIRQ Load** | **1.79%** | 3.25% | 2.15% | **44.9% lower interrupt load** |
-| **Per-Packet Latency** | **5.12 µs** | 5.46 µs | 7.23 µs | **6.2% lower latency** |
+*(All values directly exported to [`docs/benchmark_results.json`](docs/benchmark_results.json).)*
 
-#### Why XDP Wins Even on Consumer Virtual Hardware:
-1. **Bypasses Netfilter Hook Chains**: Evaluates and drops packets in `do_xdp_generic()` before connection-tracking (`conntrack`), table traversal, or routing table evaluations occur.
-2. **Reduced Interrupt Overhead**: Eliminates Netfilter lock contention and connection tracking state tables, reducing kernel SoftIRQ time by **44.9%** (1.79% vs. 3.25%).
-3. **Lock-Free Multi-Core Stats**: Aggregates metrics into eBPF `PerCpuArray` maps without lock contention across CPU cores.
+#### Key Takeaways from Empirical Data:
+1. **Why Baseline Has 71.3% RX-Core SoftIRQ**: Unfiltered TCP SYNs traverse the full IP/TCP stack and generate RST-ACK replies. Every kernel filter eliminates that reply path.
+2. **SKB Mode vs. Netfilter**: Generic XDP (`skb`) drops packets before Netfilter/conntrack, achieving 100% drop accuracy at ~84.6K pps median—within run-to-run variance of `iptables` (90.4K pps) and `nftables` (78.5K pps) when `sk_buff` allocation and single-core `hping3` overhead dominate.
+3. **Native `veth` Driver Mode (`drv`)**: Switching to `--mode drv` increases measured TCP SYN drop throughput to **147,372 pps** median (+63% over `iptables`, +88% over `nftables`, +74% over SKB mode) while cutting aggregate SoftIRQ CPU load to **1.98%** (down 70.7% vs. Baseline and 67.3% vs. `iptables`) and total CPU to **11.9%**.
 
 ---
 
-### 2. Architectural Comparison: Generic Mode vs. Native Driver Mode
+### 2. CI/CD Verification Coverage
 
-For production environments with enterprise SmartNICs or physical drivers (e.g. Intel `ixgbe`, Mellanox `mlx5`):
-- **Generic/SKB Mode (`--mode skb`)**: Operates after `alloc_skb()`, compatible with all virtual devices (`veth`), containers, and cloud VMs without specialized hardware (achieving **~195K pps** on a single consumer core).
-- **Native Driver Mode (`--mode drv`)**: Attaches into the NIC driver's NAPI poll loop before `sk_buff` allocation, recycling raw DMA pages in ~15 ns and scaling to wire rate on physical 10G/25G/40G NICs without software overhead.
+GitHub Actions (`.github/workflows/ci.yml`) runs five verification stages on every push and pull request:
+- **`unit-and-integration-tests`**: `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings`.
+- **`build-ebpf-target`**: Compiles `my-filter-ebpf` (`bpfel-unknown-none`) and the Linux release `my-filter` binary.
+- **`simulator-check`**: Cross-platform userspace simulation smoke check (`my-filter simulate`).
+- **`kernel-xdp-e2e`**: Real Linux kernel `veth` + `netns` integration suite (`scripts/test_veth.sh` verifying selective drop + unblocked pass + dynamic unblock, and `scripts/test_malformed_packets.py` injecting 16 malformed + 500 fuzzed wire frames).
+- **`benchmark-smoke`**: Short `benchmark_suite.py` run asserting `>= 99%` drop rate in kernel space (without noisy pps gating on shared runners).
 
 ---
 
@@ -236,9 +238,12 @@ For production environments with enterprise SmartNICs or physical drivers (e.g. 
 To execute the automated benchmark suite inside Linux or WSL2:
 
 ```bash
-# 1. Run the comprehensive multi-system benchmark suite (Baseline vs iptables vs nftables vs XDP)
-sudo python3 ./scripts/benchmark_suite.py
+# 1. Run the 10s x 3-run TCP SYN-flood benchmark across SKB and veth DRV modes
+sudo python3 ./scripts/benchmark_suite.py --duration 10 --runs 3 --mode both
 
-# 2. Or run the standalone hping3 SYN-flood drop benchmark
+# 2. Or run a quick UDP flood comparison
+sudo python3 ./scripts/benchmark_suite.py --duration 10 --runs 3 --traffic udp --mode skb
+
+# 3. Or run the standalone hping3 SYN-flood helper
 sudo ./scripts/benchmark_drop.sh
 ```

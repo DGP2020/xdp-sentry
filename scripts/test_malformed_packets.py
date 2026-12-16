@@ -50,6 +50,8 @@ def main():
         print("[-] Error: test_malformed_packets.py must be run as root (sudo)")
         sys.exit(1)
 
+    os.chdir(Path(__file__).resolve().parent.parent)
+
     print("================================================================================")
     print("    XDP-Sentry: Kernel Live Malformed Packet & Boundary Condition Testbed")
     print("================================================================================")
@@ -121,6 +123,8 @@ def main():
         print("  [✓] 500 random noise frames successfully processed by XDP with zero kernel faults!")
 
         print("\n[4/4] Verifying kernel state and baseline network health after stress test...")
+        if loader.poll() is not None:
+            raise RuntimeError(f"XDP loader exited unexpectedly with code {loader.returncode}")
         ping_res = run_cmd(f"ip netns exec {NS_CLIENT} ping -c 3 -W 1 {HOST_IP}")
         if ping_res.returncode == 0:
             print("  [✓] Kernel networking fully functional and responsive! 0% packet loss.")

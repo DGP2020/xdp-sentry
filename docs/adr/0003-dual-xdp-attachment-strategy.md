@@ -15,13 +15,13 @@ We support configurable attachment modes exposed via the user-space CLI `--mode`
 ## Alternatives Considered
 
 ### Alternative 1: Native Driver Mode Only (`drv`)
-- **Pros**: Guarantees true zero-allocation dropping and maximum performance (up to 14.88 Mpps on 10GbE).
+- **Pros**: Guarantees true zero-allocation dropping and maximum performance (literature/theoretical 10GbE ceiling up to 14.88 Mpps on supported physical NICs; not measured in this repository's `veth` testbed).
 - **Cons**: Driver attachment fails unconditionally on virtual ethernet interfaces (`veth`), standard cloud virtual machines without SR-IOV, and WSL2.
 - **Why not**: Prevents local development, automated integration testing with network namespaces, and CI/CD validation.
 
 ### Alternative 2: Generic / SKB Mode Only (`skb`)
 - **Pros**: Universal compatibility across all Linux networking drivers and virtual devices without specialized hardware.
-- **Cons**: Executes inside `do_xdp_generic()` after `alloc_skb()`, incurring memory allocation and deallocation overhead per dropped frame, capping throughput at ~1.8–2.5 Mpps.
+- **Cons**: Executes inside `do_xdp_generic()` after `alloc_skb()`, incurring memory allocation and deallocation overhead per dropped frame (literature/theoretical 10GbE ceiling ~1.8–2.5 Mpps; not measured on physical 10GbE here).
 - **Why not**: Unacceptable throughput ceiling for physical bare-metal deployments under multi-gigabit DDoS conditions.
 
 ## Consequences
@@ -33,7 +33,7 @@ We support configurable attachment modes exposed via the user-space CLI `--mode`
 
 ### Negative
 - Operators must be aware of the difference between `skb` and `drv` modes when deploying.
-- Performance characteristics differ substantially between modes (~195 kpps on virtual `veth` vs line-rate on physical NICs).
+- Performance characteristics differ substantially between modes (virtual `veth` generic-mode measurements are recorded in `docs/benchmark_results.json`, whereas native `drv` mode requires physical/SR-IOV or peer-XDP `veth` driver support).
 
 ### Risks
 - Attempting to attach with `--mode drv` on interfaces that lack native XDP support results in kernel attachment errors.

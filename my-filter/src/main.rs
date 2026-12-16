@@ -1,5 +1,5 @@
 use clap::Parser;
-use my_filter::cli::{Cli, Commands};
+use my_filter::cli::{describe_xdp_mode, Cli, Commands};
 use my_filter::simulator::{synthesize_ipv4_packet, PacketFilterSimulator};
 use my_filter_common::XdpAction;
 use std::net::Ipv4Addr;
@@ -16,7 +16,7 @@ fn main() -> anyhow::Result<()> {
             println!("║          PURE-RUST XDP PACKET FILTER & TELEMETRY ENGINE       ║");
             println!("╚═══════════════════════════════════════════════════════════════╝");
             println!("[+] Attaching XDP hook to interface: {}", iface);
-            println!("[+] Mode: {} (XDP driver layer)", mode);
+            println!("[+] Mode: {} ({})", mode, describe_xdp_mode(&mode));
             #[cfg(target_os = "linux")]
             loader::attach_xdp(&iface, &mode)?;
             #[cfg(not(target_os = "linux"))]
@@ -31,7 +31,7 @@ fn main() -> anyhow::Result<()> {
             println!("[+] Key written to eBPF HashMap: 0x{:08x}", u32::from(ip));
             #[cfg(target_os = "linux")]
             loader::block_ip(ip)?;
-            println!("[✓] Active: Packets from {} will be dropped in nanoseconds at NIC queue.", ip);
+            println!("[✓] Active: Packets from {} will be dropped at the XDP hook.", ip);
         }
 
         Commands::Unblock { ip } => {

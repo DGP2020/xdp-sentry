@@ -21,7 +21,9 @@ VETH_GUEST="veth-guest"
 
 HOST_IP="192.168.200.1"
 ATTACKER_IP="192.168.200.2"
+ALLOWED_IP="192.168.200.3"
 SUBNET_MASK="24"
+XDP_MODE="${XDP_MODE:-skb}"
 
 cleanup() {
     echo ""
@@ -65,8 +67,9 @@ ip link set "$VETH_GUEST" netns "$NS_ATTACKER"
 ip addr add "${HOST_IP}/${SUBNET_MASK}" dev "$VETH_HOST"
 ip link set "$VETH_HOST" up
 
-# Configure Attacker IP and Interface inside namespace
+# Configure Attacker IP and secondary unblocked IP inside namespace
 ip netns exec "$NS_ATTACKER" ip addr add "${ATTACKER_IP}/${SUBNET_MASK}" dev "$VETH_GUEST"
+ip netns exec "$NS_ATTACKER" ip addr add "${ALLOWED_IP}/${SUBNET_MASK}" dev "$VETH_GUEST"
 ip netns exec "$NS_ATTACKER" ip link set "$VETH_GUEST" up
 ip netns exec "$NS_ATTACKER" ip link set lo up
 
@@ -80,19 +83,23 @@ else
 fi
 
 # 4. Build and Attach XDP Filter
-echo "[4/5] Building eBPF target binary and userspace controller..."
-if command -v cargo &> /dev/null; then
-    if [ -n "${SUDO_USER:-}" ]; then
-        sudo -u "$SUDO_USER" env PATH="$PATH" cargo run --package xtask -- build-ebpf --release
-        sudo -u "$SUDO_USER" env PATH="$PATH" cargo build --release --package my-filter
-    else
-        cargo run --package xtask -- build-ebpf --release
-        cargo build --release --package my-filter
+if [ "${SKIP_BUILD:-0}" = "1" ] && [ -f "./target/release/my-filter" ] && [ -f "./target/bpfel-unknown-none/release/my-filter-ebpf" ]; then
+    echo "[4/5] Using prebuilt eBPF and userspace binaries (SKIP_BUILD=1)..."
+else
+    echo "[4/5] Building eBPF target binary and userspace controller..."
+    if command -v cargo &> /dev/null; then
+        if [ -n "${SUDO_USER:-}" ]; then
+            sudo -u "$SUDO_USER" env PATH="$PATH" cargo run --package xtask -- build-ebpf --release
+            sudo -u "$SUDO_USER" env PATH="$PATH" cargo build --release --package my-filter
+        else
+            cargo run --package xtask -- build-ebpf --release
+            cargo build --release --package my-filter
+        fi
+    elif [ ! -f "./target/release/my-filter" ]; then
+        echo "[-] Error: 'cargo' not found in PATH and ./target/release/my-filter does not exist."
+        echo "[-] Please build the project as your regular user first: cargo xtask build-ebpf --release && cargo build --release"
+        exit 1
     fi
-elif [ ! -f "./target/release/my-filter" ]; then
-    echo "[-] Error: 'cargo' not found in PATH and ./target/release/my-filter does not exist."
-    echo "[-] Please build the project as your regular user first: cargo xtask build-ebpf --release && cargo build --release"
-    exit 1
 fi
 
 if [ ! -f "./target/release/my-filter" ]; then
@@ -100,8 +107,8 @@ if [ ! -f "./target/release/my-filter" ]; then
     exit 1
 fi
 
-echo "[+] Attaching XDP program to $VETH_HOST (generic SKB mode)..."
-./target/release/my-filter attach --iface "$VETH_HOST" --mode skb &
+echo "[+] Attaching XDP program to $VETH_HOST (mode: $XDP_MODE)..."
+./target/release/my-filter attach --iface "$VETH_HOST" --mode "$XDP_MODE" &
 CONTROLLER_PID=$!
 for _ in $(seq 1 30); do
     [ -e /sys/fs/bpf/my_filter/BLOCKLIST ] && break
@@ -112,16 +119,36 @@ if [ ! -e /sys/fs/bpf/my_filter/BLOCKLIST ]; then
     exit 1
 fi
 
-# 5. Block the Attacker IP and Verify Dropping
+# 5. Block the Attacker IP and Verify Selective Dropping + Unblocked Pass
 echo "[5/5] Dynamically blocking attacker IP: $ATTACKER_IP..."
 ./target/release/my-filter block "$ATTACKER_IP"
 
-echo "[+] Sending attack packets from $ATTACKER_IP to $HOST_IP..."
-if ip netns exec "$NS_ATTACKER" ping -c 3 -W 1 "$HOST_IP" > /dev/null 2>&1; then
-    echo "[-] FAIL: Packets were NOT dropped! Check eBPF map."
+echo "[+] Sending blocked packets from $ATTACKER_IP to $HOST_IP..."
+if ip netns exec "$NS_ATTACKER" ping -c 3 -W 1 -I "$ATTACKER_IP" "$HOST_IP" > /dev/null 2>&1; then
+    echo "[-] FAIL: Blocked packets were NOT dropped! Check eBPF map."
     exit 1
 else
-    echo "[✓] SUCCESS: 100% packet loss! Packets dropped at XDP hook."
+    echo "[✓] SUCCESS: 100% packet loss for blocked IP ($ATTACKER_IP)."
+fi
+
+echo "[+] Sending unblocked packets from $ALLOWED_IP to $HOST_IP..."
+if ip netns exec "$NS_ATTACKER" ping -c 2 -W 1 -I "$ALLOWED_IP" "$HOST_IP" > /dev/null; then
+    echo "[✓] SUCCESS: Unblocked IP ($ALLOWED_IP) passed through XDP hook."
+else
+    echo "[-] FAIL: Unblocked IP ($ALLOWED_IP) was erroneously dropped!"
+    exit 1
+fi
+
+echo "[+] Verifying Per-CPU eBPF drop counters..."
+./target/release/my-filter stats
+
+echo "[+] Unblocking $ATTACKER_IP and verifying traffic recovery..."
+./target/release/my-filter unblock "$ATTACKER_IP"
+if ip netns exec "$NS_ATTACKER" ping -c 2 -W 1 -I "$ATTACKER_IP" "$HOST_IP" > /dev/null; then
+    echo "[✓] SUCCESS: Traffic restored after unblock."
+else
+    echo "[-] FAIL: Traffic did not recover after unblock."
+    exit 1
 fi
 
 echo ""

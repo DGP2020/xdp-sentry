@@ -10,14 +10,14 @@ Volumetric denial-of-service attacks and malicious packet floods degrade host pe
 
 ## Decision
 
-We implement packet filtering at the XDP (eXpress Data Path) hook directly within the Linux kernel driver path (`napi_poll`) before `sk_buff` allocation. Packets identified by policy as blocked return `XDP_DROP` in nanoseconds, discarding frames at the network driver descriptor layer while allowing clean traffic (`XDP_PASS`) to continue seamlessly into the standard Linux TCP/IP stack.
+We implement packet filtering at the XDP (eXpress Data Path) hook. In **Native Driver Mode (`--mode drv`)**, the program executes directly within the Linux kernel driver path (`napi_poll`) before `sk_buff` allocation. In **Generic/SKB Mode (`--mode skb`)**—used on virtual Ethernet (`veth`) interfaces and CI/WSL2 testbeds—it executes in `do_xdp_generic()` after `sk_buff` allocation but still prior to Netfilter, `conntrack`, and IP routing. Packets identified by policy as blocked return `XDP_DROP`, while clean traffic (`XDP_PASS`) continues seamlessly into the standard Linux TCP/IP stack.
 
 ## Alternatives Considered
 
 ### Alternative 1: Netfilter (iptables / nftables)
 - **Pros**: Established standard in Linux system administration; wide tooling ecosystem; rich stateful connection matching.
 - **Cons**: Executes inside the network layer (`ip_rcv` / `nf_hook`) after `sk_buff` memory allocation; causes conntrack table contention under SYN floods.
-- **Why not**: Empirical benchmarks show nftables/iptables throughput capping at 138k–182k pps with 12–14% CPU utilization, compared to XDP achieving 195k+ pps in generic mode and up to 14.88 Mpps line rate in native driver mode.
+- **Why not**: Even in generic (`skb`) mode, XDP drops blocked traffic prior to Netfilter hook traversal and `conntrack` state allocation; see `docs/benchmark_results.json` for measured `veth` TCP SYN-flood comparisons against `iptables` and `nftables`, and `docs/XDP_DRIVER_VS_GENERIC_MODE.md` for theoretical native driver (`drv`) ceilings.
 
 ### Alternative 2: DPDK (Data Plane Development Kit) Userspace Kernel Bypass
 - **Pros**: Delivers maximum raw packet throughput by taking direct ownership of the physical NIC.
