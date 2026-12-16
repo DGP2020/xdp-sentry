@@ -59,3 +59,13 @@ pub enum Commands {
         block_ip: Option<Ipv4Addr>,
     },
 }
+
+/// Returns a human-readable execution-point description for the given XDP attachment mode.
+pub fn describe_xdp_mode(mode: &str) -> &'static str {
+    match mode {
+        "skb" => "Generic/SKB mode (post-sk_buff, pre-Netfilter)",
+        "drv" => "Native driver mode (pre-sk_buff DMA path)",
+        "hw" => "Hardware offload mode (SmartNIC)",
+        _ => "Unknown XDP mode",
+    }
+}

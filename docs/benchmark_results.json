@@ -1,66 +1,684 @@
-[
-  {
-    "name": "Baseline (No Filter)",
-    "packets_sent": 60000,
-    "packets_dropped": 0,
-    "drop_rate_pct": 0.0,
-    "elapsed_sec": 0.3565636240000032,
-    "throughput_pps": 168272.9138965658,
-    "throughput_mbps": 86.15573191504168,
-    "cpu": {
-      "total_percent": 12.238805970149254,
-      "system_percent": 4.17910447761194,
-      "softirq_percent": 4.17910447761194,
-      "user_percent": 3.8805970149253732
-    },
-    "latency_us": 5.94272706666672
+{
+  "metadata": {
+    "traffic_type": "tcp_syn_flood",
+    "generator": "hping3 --flood",
+    "duration_sec": 10.0,
+    "runs_per_mechanism": 3,
+    "xdp_modes": [
+      "skb",
+      "drv"
+    ],
+    "kernel_version": "6.6.87.2-microsoft-standard-WSL2",
+    "architecture": "x86_64",
+    "cpu_count": 8,
+    "sender_cpu": 0,
+    "receiver_cpu": 1,
+    "rps_configured": true,
+    "interface_type": "veth",
+    "drv_physical_nic_measured": false,
+    "note": "Measured on an isolated veth pair; generic SKB mode runs after sk_buff allocation, and veth native drv mode uses virtual software queues rather than physical NIC DMA rings.",
+    "timestamp_utc": "2026-12-16T12:24:15.886035+00:00"
   },
-  {
-    "name": "iptables (DROP)",
-    "packets_sent": 60000,
-    "packets_dropped": 60000,
-    "drop_rate_pct": 100.0,
-    "elapsed_sec": 0.32787823900000035,
-    "throughput_pps": 182994.76105213538,
-    "throughput_mbps": 93.69331765869332,
-    "cpu": {
-      "total_percent": 13.636363636363637,
-      "system_percent": 5.8441558441558445,
-      "softirq_percent": 3.2467532467532467,
-      "user_percent": 3.5714285714285716
+  "results": [
+    {
+      "name": "Baseline (No Filter)",
+      "xdp_mode": null,
+      "traffic_type": "syn",
+      "runs_count": 3,
+      "summary": {
+        "elapsed_sec": {
+          "median": 10.097664913000017,
+          "min": 10.074905827000066,
+          "max": 10.208749909000062
+        },
+        "offered_pps": {
+          "median": 125701.23993378725,
+          "min": 77508.41259245851,
+          "max": 144622.98953655426
+        },
+        "rx_pps": {
+          "median": 125701.23993378725,
+          "min": 77508.41259245851,
+          "max": 144622.98953655426
+        },
+        "drop_pps": {
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "rx_mbps": {
+          "median": 54.30294832759411,
+          "min": 33.48364677820593,
+          "max": 62.47725852812538
+        },
+        "drop_rate_pct": {
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "mean_service_time_us": {
+          "median": 7.9553710092815875,
+          "min": 6.914530001105008,
+          "max": 12.901825318730614
+        },
+        "cpu_total_percent": {
+          "median": 18.66306027820711,
+          "min": 17.44200785904424,
+          "max": 19.81866939088239
+        },
+        "cpu_softirq_percent": {
+          "median": 6.761978361669243,
+          "min": 6.604132336164279,
+          "max": 7.329842931937173
+        },
+        "receiver_softirq_percent": {
+          "median": 71.33655394524959,
+          "min": 63.774104683195596,
+          "max": 75.0778816199377
+        }
+      },
+      "runs": [
+        {
+          "elapsed_sec": 10.074905827000066,
+          "offered_packets": 1457063,
+          "offered_pps": 144622.98953655426,
+          "rx_packets": 1457063,
+          "rx_bytes": 78681562,
+          "rx_pps": 144622.98953655426,
+          "rx_mbps": 62.47725852812538,
+          "packets_dropped": 0,
+          "drop_pps": 0.0,
+          "drop_rate_pct": 0.0,
+          "mean_service_time_us": 6.914530001105008,
+          "cpu": {
+            "total_percent": 18.66306027820711,
+            "system_percent": 9.46676970633694,
+            "softirq_percent": 6.761978361669243,
+            "user_percent": 2.434312210200927,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 96.75834970530452,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 71.65861513687601,
+            "receiver_softirq_percent": 71.33655394524959
+          }
+        },
+        {
+          "elapsed_sec": 10.208749909000062,
+          "offered_packets": 791264,
+          "offered_pps": 77508.41259245851,
+          "rx_packets": 791264,
+          "rx_bytes": 42728272,
+          "rx_pps": 77508.41259245851,
+          "rx_mbps": 33.48364677820593,
+          "packets_dropped": 0,
+          "drop_pps": 0.0,
+          "drop_rate_pct": 0.0,
+          "mean_service_time_us": 12.901825318730614,
+          "cpu": {
+            "total_percent": 17.44200785904424,
+            "system_percent": 8.505514006844974,
+            "softirq_percent": 6.604132336164279,
+            "user_percent": 2.3323615160349855,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 88.36734693877551,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 64.0495867768595,
+            "receiver_softirq_percent": 63.774104683195596
+          }
+        },
+        {
+          "elapsed_sec": 10.097664913000017,
+          "offered_packets": 1269289,
+          "offered_pps": 125701.23993378725,
+          "rx_packets": 1269289,
+          "rx_bytes": 68541622,
+          "rx_pps": 125701.23993378725,
+          "rx_mbps": 54.30294832759411,
+          "packets_dropped": 0,
+          "drop_pps": 0.0,
+          "drop_rate_pct": 0.0,
+          "mean_service_time_us": 7.9553710092815875,
+          "cpu": {
+            "total_percent": 19.81866939088239,
+            "system_percent": 9.794406844592006,
+            "softirq_percent": 7.329842931937173,
+            "user_percent": 2.6944196143532118,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 94.9654491609082,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 75.70093457943925,
+            "receiver_softirq_percent": 75.0778816199377
+          }
+        }
+      ]
     },
-    "latency_us": 5.464637316666672
-  },
-  {
-    "name": "nftables (DROP)",
-    "packets_sent": 60000,
-    "packets_dropped": 60000,
-    "drop_rate_pct": 100.0,
-    "elapsed_sec": 0.4338468589999991,
-    "throughput_pps": 138297.64755770683,
-    "throughput_mbps": 70.80839554954589,
-    "cpu": {
-      "total_percent": 11.961722488038278,
-      "system_percent": 5.2631578947368425,
-      "softirq_percent": 2.15311004784689,
-      "user_percent": 4.545454545454546
+    {
+      "name": "iptables (DROP)",
+      "xdp_mode": null,
+      "traffic_type": "syn",
+      "runs_count": 3,
+      "summary": {
+        "elapsed_sec": {
+          "median": 10.083570984000062,
+          "min": 10.081915457999912,
+          "max": 10.09381013799998
+        },
+        "offered_pps": {
+          "median": 90363.6817621892,
+          "min": 81670.34932592286,
+          "max": 93819.83837879573
+        },
+        "rx_pps": {
+          "median": 90363.6817621892,
+          "min": 81670.34932592286,
+          "max": 93819.83837879573
+        },
+        "drop_pps": {
+          "median": 90363.6817621892,
+          "min": 81670.25025530568,
+          "max": 93819.73920757935
+        },
+        "rx_mbps": {
+          "median": 39.03711052126573,
+          "min": 35.281603589837665,
+          "max": 40.53016065920298
+        },
+        "drop_rate_pct": {
+          "median": 99.99989429611253,
+          "min": 99.99987869451033,
+          "max": 100.0
+        },
+        "mean_service_time_us": {
+          "median": 11.066392830603204,
+          "min": 10.658737792773717,
+          "max": 12.244360668345513
+        },
+        "cpu_total_percent": {
+          "median": 14.44542142946866,
+          "min": 14.414527238572322,
+          "max": 14.48948948948949
+        },
+        "cpu_softirq_percent": {
+          "median": 6.048841577958672,
+          "min": 5.966587112171838,
+          "max": 6.056056056056056
+        },
+        "receiver_softirq_percent": {
+          "median": 14.40677966101695,
+          "min": 13.476070528967254,
+          "max": 14.549938347718866
+        }
+      },
+      "runs": [
+        {
+          "elapsed_sec": 10.081915457999912,
+          "offered_packets": 911039,
+          "offered_pps": 90363.6817621892,
+          "rx_packets": 911039,
+          "rx_bytes": 49196106,
+          "rx_pps": 90363.6817621892,
+          "rx_mbps": 39.03711052126573,
+          "packets_dropped": 911039,
+          "drop_pps": 90363.6817621892,
+          "drop_rate_pct": 100.0,
+          "mean_service_time_us": 11.066392830603204,
+          "cpu": {
+            "total_percent": 14.44542142946866,
+            "system_percent": 6.531842733324959,
+            "softirq_percent": 5.966587112171838,
+            "user_percent": 1.9469915839718628,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 97.54901960784314,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 14.6095717884131,
+            "receiver_softirq_percent": 13.476070528967254
+          }
+        },
+        {
+          "elapsed_sec": 10.083570984000062,
+          "offered_packets": 946039,
+          "offered_pps": 93819.83837879573,
+          "rx_packets": 946039,
+          "rx_bytes": 51086094,
+          "rx_pps": 93819.83837879573,
+          "rx_mbps": 40.53016065920298,
+          "packets_dropped": 946038,
+          "drop_pps": 93819.73920757935,
+          "drop_rate_pct": 99.99989429611253,
+          "mean_service_time_us": 10.658737792773717,
+          "cpu": {
+            "total_percent": 14.414527238572322,
+            "system_percent": 6.3994990607388855,
+            "softirq_percent": 6.048841577958672,
+            "user_percent": 1.9661865998747652,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 97.65395894428153,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 15.536374845869297,
+            "receiver_softirq_percent": 14.549938347718866
+          }
+        },
+        {
+          "elapsed_sec": 10.09381013799998,
+          "offered_packets": 824365,
+          "offered_pps": 81670.34932592286,
+          "rx_packets": 824365,
+          "rx_bytes": 44515726,
+          "rx_pps": 81670.34932592286,
+          "rx_mbps": 35.281603589837665,
+          "packets_dropped": 824364,
+          "drop_pps": 81670.25025530568,
+          "drop_rate_pct": 99.99987869451033,
+          "mean_service_time_us": 12.244360668345513,
+          "cpu": {
+            "total_percent": 14.48948948948949,
+            "system_percent": 6.6441441441441444,
+            "softirq_percent": 6.056056056056056,
+            "user_percent": 1.7892892892892893,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 96.63032705649158,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 15.375302663438257,
+            "receiver_softirq_percent": 14.40677966101695
+          }
+        }
+      ]
     },
-    "latency_us": 7.230780983333318
-  },
-  {
-    "name": "Pure-Rust XDP (SKB Mode)",
-    "packets_sent": 60000,
-    "packets_dropped": 60000,
-    "drop_rate_pct": 100.0,
-    "elapsed_sec": 0.3072556329999969,
-    "throughput_pps": 195277.13589550563,
-    "throughput_mbps": 99.98189357849887,
-    "cpu": {
-      "total_percent": 9.743589743589743,
-      "system_percent": 4.871794871794871,
-      "softirq_percent": 1.794871794871795,
-      "user_percent": 3.076923076923077
+    {
+      "name": "nftables (DROP)",
+      "xdp_mode": null,
+      "traffic_type": "syn",
+      "runs_count": 3,
+      "summary": {
+        "elapsed_sec": {
+          "median": 10.066247468000029,
+          "min": 10.057837557000084,
+          "max": 10.07519953100018
+        },
+        "offered_pps": {
+          "median": 78463.49918485808,
+          "min": 78199.51312025286,
+          "max": 89683.7821642923
+        },
+        "rx_pps": {
+          "median": 78463.49918485808,
+          "min": 78199.51312025286,
+          "max": 89683.7821642923
+        },
+        "drop_pps": {
+          "median": 78463.49918485808,
+          "min": 78199.41369530247,
+          "max": 89683.7821642923
+        },
+        "rx_mbps": {
+          "median": 33.89623164785869,
+          "min": 33.782180123154,
+          "max": 38.74339389497427
+        },
+        "drop_rate_pct": {
+          "median": 100.0,
+          "min": 99.99987285732811,
+          "max": 100.0
+        },
+        "mean_service_time_us": {
+          "median": 12.74477955213321,
+          "min": 11.150287999318468,
+          "max": 12.787819661876457
+        },
+        "cpu_total_percent": {
+          "median": 13.118440779610195,
+          "min": 12.82437006393381,
+          "max": 14.051551551551551
+        },
+        "cpu_softirq_percent": {
+          "median": 6.318164723580293,
+          "min": 6.243743743743743,
+          "max": 6.534232883558221
+        },
+        "receiver_softirq_percent": {
+          "median": 6.987399770904926,
+          "min": 5.868814729574224,
+          "max": 12.077294685990339
+        }
+      },
+      "runs": [
+        {
+          "elapsed_sec": 10.07519953100018,
+          "offered_packets": 903582,
+          "offered_pps": 89683.7821642923,
+          "rx_packets": 903582,
+          "rx_bytes": 48793428,
+          "rx_pps": 89683.7821642923,
+          "rx_mbps": 38.74339389497427,
+          "packets_dropped": 903582,
+          "drop_pps": 89683.7821642923,
+          "drop_rate_pct": 100.0,
+          "mean_service_time_us": 11.150287999318468,
+          "cpu": {
+            "total_percent": 14.051551551551551,
+            "system_percent": 6.068568568568568,
+            "softirq_percent": 6.243743743743743,
+            "user_percent": 1.7392392392392393,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 97.534516765286,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 12.560386473429952,
+            "receiver_softirq_percent": 12.077294685990339
+          }
+        },
+        {
+          "elapsed_sec": 10.057837557000084,
+          "offered_packets": 786518,
+          "offered_pps": 78199.51312025286,
+          "rx_packets": 786518,
+          "rx_bytes": 42471960,
+          "rx_pps": 78199.51312025286,
+          "rx_mbps": 33.782180123154,
+          "packets_dropped": 786517,
+          "drop_pps": 78199.41369530247,
+          "drop_rate_pct": 99.99987285732811,
+          "mean_service_time_us": 12.787819661876457,
+          "cpu": {
+            "total_percent": 12.82437006393381,
+            "system_percent": 4.876519994985584,
+            "softirq_percent": 6.318164723580293,
+            "user_percent": 1.6296853453679327,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 97.17457114026236,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 6.444188722669735,
+            "receiver_softirq_percent": 5.868814729574224
+          }
+        },
+        {
+          "elapsed_sec": 10.066247468000029,
+          "offered_packets": 789833,
+          "offered_pps": 78463.49918485808,
+          "rx_packets": 789833,
+          "rx_bytes": 42650982,
+          "rx_pps": 78463.49918485808,
+          "rx_mbps": 33.89623164785869,
+          "packets_dropped": 789833,
+          "drop_pps": 78463.49918485808,
+          "drop_rate_pct": 100.0,
+          "mean_service_time_us": 12.74477955213321,
+          "cpu": {
+            "total_percent": 13.118440779610195,
+            "system_percent": 4.960019990004998,
+            "softirq_percent": 6.534232883558221,
+            "user_percent": 1.6241879060469766,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 96.49298597194388,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 7.789232531500573,
+            "receiver_softirq_percent": 6.987399770904926
+          }
+        }
+      ]
     },
-    "latency_us": 5.120927216666615
-  }
-]
+    {
+      "name": "Pure-Rust XDP (Generic/SKB Mode)",
+      "xdp_mode": "skb",
+      "traffic_type": "syn",
+      "runs_count": 3,
+      "summary": {
+        "elapsed_sec": {
+          "median": 10.074893286999895,
+          "min": 10.069394486999954,
+          "max": 10.083076397000013
+        },
+        "offered_pps": {
+          "median": 84593.84885989105,
+          "min": 81210.14635544726,
+          "max": 90813.7520680137
+        },
+        "rx_pps": {
+          "median": 84593.84885989105,
+          "min": 81210.14635544726,
+          "max": 90813.7520680137
+        },
+        "drop_pps": {
+          "median": 84593.7496032566,
+          "min": 81210.04704460972,
+          "max": 90813.7520680137
+        },
+        "rx_mbps": {
+          "median": 36.54453317883602,
+          "min": 35.082795937340414,
+          "max": 39.23154089338192
+        },
+        "drop_rate_pct": {
+          "median": 99.99988266684188,
+          "min": 99.99987771129348,
+          "max": 100.0
+        },
+        "mean_service_time_us": {
+          "median": 11.821204340627823,
+          "min": 11.011548110588624,
+          "max": 12.313747330434216
+        },
+        "cpu_total_percent": {
+          "median": 13.47809809060277,
+          "min": 13.300861745972274,
+          "max": 13.601700212526566
+        },
+        "cpu_softirq_percent": {
+          "median": 6.439535754399102,
+          "min": 6.050756344543068,
+          "max": 6.569251904583489
+        },
+        "receiver_softirq_percent": {
+          "median": 8.901734104046243,
+          "min": 7.508532423208191,
+          "max": 10.153482880755607
+        }
+      },
+      "runs": [
+        {
+          "elapsed_sec": 10.074893286999895,
+          "offered_packets": 852274,
+          "offered_pps": 84593.84885989105,
+          "rx_packets": 852274,
+          "rx_bytes": 46022784,
+          "rx_pps": 84593.84885989105,
+          "rx_mbps": 36.54453317883602,
+          "packets_dropped": 852273,
+          "drop_pps": 84593.7496032566,
+          "drop_rate_pct": 99.99988266684188,
+          "mean_service_time_us": 11.821204340627823,
+          "cpu": {
+            "total_percent": 13.47809809060277,
+            "system_percent": 5.466117558966679,
+            "softirq_percent": 6.439535754399102,
+            "user_percent": 1.5724447772369898,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 97.54901960784314,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 9.364161849710984,
+            "receiver_softirq_percent": 8.901734104046243
+          }
+        },
+        {
+          "elapsed_sec": 10.083076397000013,
+          "offered_packets": 915682,
+          "offered_pps": 90813.7520680137,
+          "rx_packets": 915682,
+          "rx_bytes": 49446828,
+          "rx_pps": 90813.7520680137,
+          "rx_mbps": 39.23154089338192,
+          "packets_dropped": 915682,
+          "drop_pps": 90813.7520680137,
+          "drop_rate_pct": 100.0,
+          "mean_service_time_us": 11.011548110588624,
+          "cpu": {
+            "total_percent": 13.601700212526566,
+            "system_percent": 5.750718839854982,
+            "softirq_percent": 6.050756344543068,
+            "user_percent": 1.8002250281285161,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 96.77103718199609,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 11.097992916174734,
+            "receiver_softirq_percent": 10.153482880755607
+          }
+        },
+        {
+          "elapsed_sec": 10.069394486999954,
+          "offered_packets": 817737,
+          "offered_pps": 81210.14635544726,
+          "rx_packets": 817737,
+          "rx_bytes": 44157814,
+          "rx_pps": 81210.14635544726,
+          "rx_mbps": 35.082795937340414,
+          "packets_dropped": 817736,
+          "drop_pps": 81210.04704460972,
+          "drop_rate_pct": 99.99987771129348,
+          "mean_service_time_us": 12.313747330434216,
+          "cpu": {
+            "total_percent": 13.300861745972274,
+            "system_percent": 4.920694392406644,
+            "softirq_percent": 6.569251904583489,
+            "user_percent": 1.8109154489821406,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 97.21115537848605,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 7.849829351535837,
+            "receiver_softirq_percent": 7.508532423208191
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pure-Rust XDP (Native/veth Driver Mode)",
+      "xdp_mode": "drv",
+      "traffic_type": "syn",
+      "runs_count": 3,
+      "summary": {
+        "elapsed_sec": {
+          "median": 10.075650139000118,
+          "min": 10.068887151999888,
+          "max": 10.083742949999987
+        },
+        "offered_pps": {
+          "median": 147372.32630304043,
+          "min": 145317.6669879315,
+          "max": 147876.9180270595
+        },
+        "rx_pps": {
+          "median": 147372.32630304043,
+          "min": 145317.6669879315,
+          "max": 147876.9180270595
+        },
+        "drop_pps": {
+          "median": 147372.32630304043,
+          "min": 145317.56781840636,
+          "max": 147876.81871121805
+        },
+        "rx_mbps": {
+          "median": 47.159144416972936,
+          "min": 46.50164391586367,
+          "max": 47.320604234338255
+        },
+        "drop_rate_pct": {
+          "median": 99.99993283884817,
+          "min": 99.99993175673185,
+          "max": 100.0
+        },
+        "mean_service_time_us": {
+          "median": 6.785534469637866,
+          "min": 6.76238513051092,
+          "max": 6.881480436347745
+        },
+        "cpu_total_percent": {
+          "median": 11.888369805753626,
+          "min": 11.878996556812591,
+          "max": 11.965076242006887
+        },
+        "cpu_softirq_percent": {
+          "median": 1.9798327594687655,
+          "min": 1.917875583968527,
+          "max": 2.016724053123463
+        },
+        "receiver_softirq_percent": {
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      },
+      "runs": [
+        {
+          "elapsed_sec": 10.068887151999888,
+          "offered_packets": 1488956,
+          "offered_pps": 147876.9180270595,
+          "rx_packets": 1488956,
+          "rx_bytes": 59558228,
+          "rx_pps": 147876.9180270595,
+          "rx_mbps": 47.320604234338255,
+          "packets_dropped": 1488955,
+          "drop_pps": 147876.81871121805,
+          "drop_rate_pct": 99.99993283884817,
+          "mean_service_time_us": 6.76238513051092,
+          "cpu": {
+            "total_percent": 11.965076242006887,
+            "system_percent": 7.6733890801770785,
+            "softirq_percent": 2.016724053123463,
+            "user_percent": 2.2749631087063453,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 97.97570850202429,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 0.0,
+            "receiver_softirq_percent": 0.0
+          }
+        },
+        {
+          "elapsed_sec": 10.075650139000118,
+          "offered_packets": 1484872,
+          "offered_pps": 147372.32630304043,
+          "rx_packets": 1484872,
+          "rx_bytes": 59394880,
+          "rx_pps": 147372.32630304043,
+          "rx_mbps": 47.159144416972936,
+          "packets_dropped": 1484872,
+          "drop_pps": 147372.32630304043,
+          "drop_rate_pct": 100.0,
+          "mean_service_time_us": 6.785534469637866,
+          "cpu": {
+            "total_percent": 11.878996556812591,
+            "system_percent": 7.685686178061977,
+            "softirq_percent": 1.9798327594687655,
+            "user_percent": 2.2134776192818495,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 97.66260162601625,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 0.0,
+            "receiver_softirq_percent": 0.0
+          }
+        },
+        {
+          "elapsed_sec": 10.083742949999987,
+          "offered_packets": 1465346,
+          "offered_pps": 145317.6669879315,
+          "rx_packets": 1465346,
+          "rx_bytes": 58613828,
+          "rx_pps": 145317.6669879315,
+          "rx_mbps": 46.50164391586367,
+          "packets_dropped": 1465345,
+          "drop_pps": 145317.56781840636,
+          "drop_rate_pct": 99.99993175673185,
+          "mean_service_time_us": 6.881480436347745,
+          "cpu": {
+            "total_percent": 11.888369805753626,
+            "system_percent": 7.6592082616179,
+            "softirq_percent": 1.917875583968527,
+            "user_percent": 2.3112859601671993,
+            "sender_cpu_id": 0,
+            "sender_total_percent": 97.45417515274949,
+            "receiver_cpu_id": 1,
+            "receiver_total_percent": 0.0,
+            "receiver_softirq_percent": 0.0
+          }
+        }
+      ]
+    }
+  ]
+}
